@@ -1,6 +1,5 @@
 /* ==========================================================================
-   Borhan Weather - Ultra-Light Logic
-   Zero canvas, zero chart, zero heavy DOM work.
+   Borhan Weather - Balanced Rich Logic (Zero Canvas, Zero Bloat)
    ========================================================================== */
 
 (function () {
@@ -10,7 +9,7 @@
     theme: "bw-theme",
     unit: "bw-unit",
     pins: "bw-pins",
-    cache: "bw-cache-v2"
+    cache: "bw-cache-v3"
   };
 
   const DEFAULT_PINS = [
@@ -32,10 +31,12 @@
     theme: load(KEYS.theme, "dark"),
     unit: load(KEYS.unit, "C"),
     pins: load(KEYS.pins, DEFAULT_PINS),
-    pinTemps: {},
+    pinMeta: {},
     loc: null,
     data: null,
     air: null,
+    hours: [],
+    activeHour: 0,
     suggestions: [],
     hiIdx: -1,
     clockId: null,
@@ -62,20 +63,44 @@
     statusText: $("statusText"),
     retryBtn: $("retryBtn"),
     heroSection: $("heroSection"),
+    heroFx: $("heroFx"),
     cityName: $("cityName"),
     cityCountry: $("cityCountry"),
+    localDate: $("localDate"),
     localClock: $("localClock"),
     weatherDesc: $("weatherDesc"),
     todayMin: $("todayMin"),
     todayMax: $("todayMax"),
+    heroRangeDot: $("heroRangeDot"),
     feelsLike: $("feelsLike"),
+    heroNote: $("heroNote"),
     mainIconWrap: $("mainIconWrap"),
     mainTemp: $("mainTemp"),
     mainTempUnit: $("mainTempUnit"),
+    hourlySummary: $("hourlySummary"),
+    hourlyStrip: $("hourlyStrip"),
     windSpeed: $("windSpeed"),
+    windMeta: $("windMeta"),
     humidity: $("humidity"),
+    humidityBar: $("humidityBar"),
+    dewPoint: $("dewPoint"),
     rainChance: $("rainChance"),
+    rainBar: $("rainBar"),
+    precipAmount: $("precipAmount"),
+    aqiValue: $("aqiValue"),
+    aqiBar: $("aqiBar"),
     airQuality: $("airQuality"),
+    uvIndex: $("uvIndex"),
+    uvBar: $("uvBar"),
+    uvNote: $("uvNote"),
+    daylightLen: $("daylightLen"),
+    sunArcFill: $("sunArcFill"),
+    sunArcDot: $("sunArcDot"),
+    sunriseTime: $("sunriseTime"),
+    sunsetTime: $("sunsetTime"),
+    visibility: $("visibility"),
+    pressure: $("pressure"),
+    cloudCover: $("cloudCover"),
     forecastContainer: $("forecastContainer"),
     chatToggle: $("weatherChatToggle"),
     chatPanel: $("weatherChatPanel"),
@@ -100,19 +125,19 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function getMeta(code, day = true) {
-    if (code === 0) return { text: day ? "آفتابی" : "صاف", icon: day ? "sun" : "moon" };
-    if (code === 1 || code === 2) return { text: "نیمه‌ابری", icon: day ? "partly-day" : "partly-night" };
-    if (code === 3) return { text: "ابری", icon: "cloud" };
-    if (code === 45 || code === 48) return { text: "مه‌آلود", icon: "fog" };
-    if (code >= 51 && code <= 57) return { text: "نم‌نم باران", icon: "rain" };
-    if (code >= 61 && code <= 67) return { text: "بارانی", icon: "rain" };
-    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { text: "برفی", icon: "snow" };
-    if (code >= 80 && code <= 82) return { text: "رگبار", icon: "rain" };
-    if (code >= 95) return { text: "رعدوبرق", icon: "storm" };
-    return { text: "ابری", icon: "cloud" };
+    if (code === 0) return { text: day ? "آفتابی" : "صاف", sky: day ? "clear-day" : "clear-night", icon: day ? "sun" : "moon" };
+    if (code === 1 || code === 2) return { text: "نیمه‌ابری", sky: day ? "clear-day" : "clear-night", icon: day ? "partly-day" : "partly-night" };
+    if (code === 3) return { text: "ابری", sky: "cloudy", icon: "cloud" };
+    if (code === 45 || code === 48) return { text: "مه‌آلود", sky: "fog", icon: "fog" };
+    if (code >= 51 && code <= 57) return { text: "نم‌نم باران", sky: "rain", icon: "rain" };
+    if (code >= 61 && code <= 67) return { text: "بارانی", sky: "rain", icon: "rain" };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { text: "برفی", sky: "snow", icon: "snow" };
+    if (code >= 80 && code <= 82) return { text: "رگبار", sky: "rain", icon: "rain" };
+    if (code >= 95) return { text: "رعدوبرق", sky: "storm", icon: "storm" };
+    return { text: "ابری", sky: "cloudy", icon: "cloud" };
   }
 
-  function svgIcon(code, day = true, size = 30) {
+  function svgIcon(code, day = true, size = 32) {
     const t = getMeta(code, day).icon;
     const sun = "#fbbf24";
     const cl = "#cbd5e1";
@@ -130,7 +155,34 @@
     return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" fill="none"><path class="w-cloud" d="M15 38h30a8.5 8.5 0 0 0 1-16.9 12 12 0 0 0-23.2 3A7.2 7.2 0 0 0 15 38Z" fill="${dk}"/><polygon class="w-bolt" points="33,35 25,47 32,47 29,57 41,43 34,43 37,35" fill="#facc15"/></svg>`;
   }
 
-  const aqiLabel = (a) => (a <= 50 ? "پاک" : a <= 100 ? "قابل قبول" : a <= 150 ? "حساس" : a <= 200 ? "ناسالم" : a <= 300 ? "خیلی ناسالم" : "خطرناک");
+  function renderHeroFx(sky) {
+    if (sky === "rain" || sky === "storm") {
+      el.heroFx.innerHTML = Array.from({ length: 10 }, (_, i) =>
+        `<span class="fx-drop" style="left:${8 + i * 9.5}%;animation-delay:${(i * 0.17).toFixed(2)}s;animation-duration:${(0.95 + (i % 3) * 0.18).toFixed(2)}s"></span>`
+      ).join("");
+    } else if (sky === "snow") {
+      el.heroFx.innerHTML = Array.from({ length: 10 }, (_, i) =>
+        `<span class="fx-flake" style="left:${6 + i * 9.5}%;animation-delay:${(i * 0.38).toFixed(2)}s;animation-duration:${(3.2 + (i % 3) * 0.7).toFixed(2)}s"></span>`
+      ).join("");
+    } else if (sky === "clear-night") {
+      const coords = [[8, 18], [22, 34], [38, 15], [56, 28], [72, 14], [84, 38], [16, 62]];
+      el.heroFx.innerHTML = coords.map(([l, t], i) =>
+        `<span class="fx-star" style="left:${l}%;top:${t}%;animation-delay:${(i * 0.4).toFixed(1)}s"></span>`
+      ).join("");
+    } else if (sky === "cloudy" || sky === "fog") {
+      el.heroFx.innerHTML = `<span class="fx-haze" style="left:6%;top:12%"></span><span class="fx-haze" style="left:45%;top:48%;animation-delay:-3s"></span>`;
+    } else {
+      el.heroFx.innerHTML = `<span class="fx-sunring"></span>`;
+    }
+  }
+
+  const windDirFa = (deg) => {
+    if (deg == null) return "--";
+    const d = ["شمال", "شمال شرقی", "شرق", "جنوب شرقی", "جنوب", "جنوب غربی", "غرب", "شمال غربی"];
+    return d[Math.round(deg / 45) % 8];
+  };
+  const uvFa = (uv) => (uv < 3 ? "کم" : uv < 6 ? "متوسط" : uv < 8 ? "زیاد" : uv < 11 ? "خیلی زیاد" : "خطرناک");
+  const aqiLabel = (a) => (a <= 50 ? "پاک" : a <= 100 ? "قابل قبول" : a <= 150 ? "ناسالم برای حساس‌ها" : a <= 200 ? "ناسالم" : a <= 300 ? "خیلی ناسالم" : "خطرناک");
 
   function setStatus(msg, error = false, retry = false) {
     el.statusBar.hidden = false;
@@ -163,10 +215,14 @@
   function startClock(tz) {
     clearInterval(state.clockId);
     const tick = () => {
+      const now = new Date();
       try {
         el.localClock.textContent = new Intl.DateTimeFormat("en-GB", {
           timeZone: tz || undefined, hour: "2-digit", minute: "2-digit", hour12: false
-        }).format(new Date());
+        }).format(now);
+        el.localDate.textContent = new Intl.DateTimeFormat("fa-IR", {
+          timeZone: tz || undefined, weekday: "long", day: "numeric", month: "long"
+        }).format(now);
       } catch {
         el.localClock.textContent = "--:--";
       }
@@ -207,8 +263,9 @@
 
     try {
       const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
-        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m` +
-        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility` +
+        `&hourly=temperature_2m,dew_point_2m,precipitation_probability,weather_code,is_day` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max` +
         `&forecast_days=7&timezone=auto`;
       const aUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=us_aqi`;
 
@@ -223,6 +280,7 @@
       state.loc = loc;
       state.data = data;
       state.air = air;
+      state.activeHour = 0;
       save(KEYS.cache, { loc, data, air });
 
       renderWeather(loc, data);
@@ -230,6 +288,7 @@
       updatePinBtn();
       renderPins();
       clearStatus();
+
       el.heroSection.classList.remove("is-swapping");
       void el.heroSection.offsetWidth;
       el.heroSection.classList.add("is-swapping");
@@ -244,25 +303,117 @@
   function renderWeather(loc, data) {
     const c = data.current;
     const d = data.daily;
+    const h = data.hourly;
     const isDay = c.is_day === 1;
     const meta = getMeta(c.weather_code, isDay);
+
+    document.documentElement.setAttribute("data-sky", meta.sky);
+    renderHeroFx(meta.sky);
 
     el.cityName.textContent = loc.name;
     el.cityCountry.textContent = loc.country || "";
     startClock(data.timezone);
 
-    el.mainIconWrap.innerHTML = svgIcon(c.weather_code, isDay, 96);
+    el.mainIconWrap.innerHTML = svgIcon(c.weather_code, isDay, 118);
     el.mainTemp.textContent = fmtTemp(c.temperature_2m);
     el.mainTempUnit.textContent = state.unit;
     el.weatherDesc.textContent = meta.text;
-    el.todayMin.textContent = fmtTemp(d.temperature_2m_min[0]);
-    el.todayMax.textContent = fmtTemp(d.temperature_2m_max[0]);
+
+    const tMin = d.temperature_2m_min[0];
+    const tMax = d.temperature_2m_max[0];
+    el.todayMin.textContent = fmtTemp(tMin);
+    el.todayMax.textContent = fmtTemp(tMax);
     el.feelsLike.textContent = fmtTemp(c.apparent_temperature, true);
+    const pct = Math.max(0, Math.min(100, ((c.temperature_2m - tMin) / Math.max(1, tMax - tMin)) * 100));
+    el.heroRangeDot.style.left = `${pct}%`;
 
+    let note = "";
+    if (c.weather_code >= 95) note = "احتمال رعدوبرق در محدوده فعلی";
+    else if ((c.wind_gusts_10m ?? 0) >= 45) note = `تندباد تا ${fmtWind(c.wind_gusts_10m)}`;
+    else if (c.temperature_2m <= 0) note = "دمای زیر صفر و احتمال یخ‌زدگی";
+    else if ((c.uv_index ?? 0) >= 7) note = "اشعه UV بالاست";
+    else if ((d.precipitation_probability_max[0] ?? 0) >= 60) note = `احتمال بارش امروز ${d.precipitation_probability_max[0]}%`;
+    el.heroNote.hidden = !note;
+    el.heroNote.textContent = note;
+
+    // 24-hour strip
+    const key = c.time.slice(0, 13);
+    let idx = h.time.findIndex((t) => t.startsWith(key));
+    if (idx < 0) idx = 0;
+    state.hours = [];
+    for (let i = 0; i < Math.min(24, h.time.length - idx); i++) {
+      const k = idx + i;
+      state.hours.push({
+        label: i === 0 ? "اکنون" : h.time[k].slice(11, 16),
+        tempC: h.temperature_2m[k],
+        dewC: h.dew_point_2m[k],
+        rainProb: h.precipitation_probability[k] ?? 0,
+        code: h.weather_code[k],
+        day: h.is_day[k] === 1
+      });
+    }
+
+    const maxRainH = state.hours.reduce((best, cur) => (cur.rainProb > best.rainProb ? cur : best), state.hours[0]);
+    el.hourlySummary.textContent = maxRainH && maxRainH.rainProb >= 30
+      ? `اوج بارش: ${maxRainH.label} (${maxRainH.rainProb}%)`
+      : "بدون بارش قابل توجه";
+
+    el.hourlyStrip.innerHTML = state.hours.map((p, i) => `
+      <button type="button" class="hour-card ${i === state.activeHour ? "is-active" : ""}" data-hour="${i}">
+        <span class="hour-time" dir="ltr">${p.label}</span>
+        ${svgIcon(p.code, p.day, 32)}
+        <span class="hour-temp" dir="ltr">${fmtTemp(p.tempC)}</span>
+        <span class="hour-rain-col" aria-hidden="true"><span style="height:${p.rainProb}%"></span></span>
+        <span class="hour-rain-txt" dir="ltr">${p.rainProb > 0 ? `${p.rainProb}%` : ""}</span>
+      </button>
+    `).join("");
+
+    el.hourlyStrip.querySelectorAll("[data-hour]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeHour = Number(btn.dataset.hour);
+        el.hourlyStrip.querySelectorAll(".hour-card").forEach((cEl, i) => cEl.classList.toggle("is-active", i === state.activeHour));
+      });
+    });
+
+    // 6 Metrics
     el.windSpeed.textContent = fmtWind(c.wind_speed_10m);
-    el.humidity.textContent = `${c.relative_humidity_2m}%`;
-    el.rainChance.textContent = `${d.precipitation_probability_max[0] ?? 0}%`;
+    el.windMeta.innerHTML = `${windDirFa(c.wind_direction_10m)} · تندباد <span dir="ltr">${fmtWind(c.wind_gusts_10m)}</span>`;
 
+    el.humidity.textContent = `${c.relative_humidity_2m}%`;
+    el.humidityBar.style.width = `${c.relative_humidity_2m}%`;
+    el.dewPoint.innerHTML = `نقطه شبنم <span dir="ltr">${fmtTemp(state.hours[0]?.dewC, true)}</span>`;
+
+    const rp0 = d.precipitation_probability_max[0] ?? 0;
+    el.rainChance.textContent = `${rp0}%`;
+    el.rainBar.style.width = `${rp0}%`;
+    el.precipAmount.textContent = `${(c.precipitation ?? 0).toFixed(1)} mm`;
+
+    const uv = c.uv_index ?? 0;
+    el.uvIndex.textContent = uv.toFixed(1);
+    el.uvBar.style.width = `${Math.min(100, (uv / 11) * 100)}%`;
+    el.uvNote.textContent = uvFa(uv);
+
+    // Sun arc
+    const sr = d.sunrise[0];
+    const ss = d.sunset[0];
+    el.sunriseTime.textContent = sr ? sr.slice(11, 16) : "--:--";
+    el.sunsetTime.textContent = ss ? ss.slice(11, 16) : "--:--";
+    const sec = d.daylight_duration?.[0];
+    el.daylightLen.textContent = sec ? `${Math.floor(sec / 3600)}س ${Math.round((sec % 3600) / 60)}د` : "--";
+    const arcLen = 289;
+    const ratio = sr && ss ? Math.max(0, Math.min(1, (new Date(c.time) - new Date(sr)) / Math.max(1, new Date(ss) - new Date(sr)))) : 0.5;
+    el.sunArcFill.style.strokeDasharray = `${arcLen}`;
+    el.sunArcFill.style.strokeDashoffset = `${arcLen * (1 - ratio)}`;
+    const ang = Math.PI - ratio * Math.PI;
+    el.sunArcDot.setAttribute("cx", (110 + 92 * Math.cos(ang)).toFixed(1));
+    el.sunArcDot.setAttribute("cy", (78 - 92 * Math.sin(ang)).toFixed(1));
+
+    // Extra strip
+    el.visibility.textContent = `${((c.visibility ?? 10000) / 1000).toFixed(1)} km`;
+    el.pressure.textContent = `${Math.round(c.pressure_msl)} hPa`;
+    el.cloudCover.textContent = `${c.cloud_cover ?? 0}%`;
+
+    // 7-day forecast (solid blue bars)
     const gMin = Math.min(...d.temperature_2m_min);
     const gMax = Math.max(...d.temperature_2m_max);
     const span = Math.max(1, gMax - gMin);
@@ -277,24 +428,55 @@
       const rp = d.precipitation_probability_max[i] ?? 0;
 
       return `
-        <div class="fc-row">
-          <span class="fc-day">${name}</span>
-          <span>${svgIcon(d.weather_code[i], true, 28)}</span>
-          <span class="fc-cond">${m.text}</span>
-          <span class="fc-rain" dir="ltr">${rp > 0 ? `${rp}%` : ""}</span>
-          <span class="fc-bar-wrap">
-            <span class="fc-num fc-num--min">${fmtTemp(lo)}</span>
-            <span class="fc-track"><span class="fc-fill" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></span>
-            <span class="fc-num">${fmtTemp(hi)}</span>
-          </span>
+        <div class="fc-item">
+          <button class="fc-row" type="button" aria-expanded="false">
+            <span class="fc-day">${name}</span>
+            <span>${svgIcon(d.weather_code[i], true, 30)}</span>
+            <span class="fc-cond">${m.text}</span>
+            <span class="fc-rain" dir="ltr">${rp > 0 ? `${rp}%` : ""}</span>
+            <span class="fc-bar-wrap">
+              <span class="fc-num fc-num--min">${fmtTemp(lo)}</span>
+              <span class="fc-track"><span class="fc-fill" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%;animation-delay:${i * 45}ms"></span></span>
+              <span class="fc-num">${fmtTemp(hi)}</span>
+            </span>
+            <span class="fc-chev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="fc-details">
+            <div class="fc-details-inner">
+              <div class="fc-meta">
+                <span>طلوع / غروب: <strong dir="ltr">${d.sunrise[i]?.slice(11, 16) || "--"} / ${d.sunset[i]?.slice(11, 16) || "--"}</strong></span>
+                <span>مجموع بارش: <strong dir="ltr">${(d.precipitation_sum[i] ?? 0).toFixed(1)} mm</strong></span>
+                <span>حداکثر باد: <strong dir="ltr">${fmtWind(d.wind_speed_10m_max[i])}</strong></span>
+                <span>بیشینه UV: <strong dir="ltr">${(d.uv_index_max[i] ?? 0).toFixed(1)}</strong></span>
+              </div>
+            </div>
+          </div>
         </div>
       `;
     }).join("");
+
+    el.forecastContainer.querySelectorAll(".fc-row").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = btn.closest(".fc-item");
+        const open = item.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", String(open));
+      });
+    });
   }
 
   function renderAir(air) {
     const aqi = air?.current?.us_aqi;
-    el.airQuality.textContent = aqi == null ? "--" : `${aqiLabel(aqi)} (${Math.round(aqi)})`;
+    if (aqi == null) {
+      el.aqiValue.textContent = "--";
+      el.airQuality.textContent = "نامشخص";
+      el.aqiBar.style.width = "0%";
+      return;
+    }
+    el.aqiValue.textContent = Math.round(aqi);
+    el.airQuality.textContent = aqiLabel(aqi);
+    el.aqiBar.style.width = `${Math.min(100, (aqi / 300) * 100)}%`;
   }
 
   async function refreshPins() {
@@ -302,26 +484,33 @@
     try {
       const lats = state.pins.map((p) => p.lat).join(",");
       const lons = state.pins.map((p) => p.lon).join(",");
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m`);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,weather_code,is_day`);
       if (!r.ok) return;
       const d = await r.json();
       const arr = Array.isArray(d) ? d : [d];
-      state.pins.forEach((p, i) => { state.pinTemps[`${p.lat},${p.lon}`] = arr[i]?.current?.temperature_2m; });
+      state.pins.forEach((p, i) => {
+        const cur = arr[i]?.current;
+        if (cur) state.pinMeta[`${p.lat},${p.lon}`] = { temp: cur.temperature_2m, code: cur.weather_code, day: cur.is_day === 1 };
+      });
       renderPins();
     } catch {}
   }
 
   function renderPins() {
     if (!state.pins.length) { el.pinnedCitiesList.innerHTML = ""; return; }
-    el.pinnedCitiesList.innerHTML = state.pins.map((p, i) => `
-      <div class="pin-item ${samePlace(p, state.loc) ? "is-active" : ""}">
-        <button class="pin-select" type="button" data-pin="${i}">
-          <span>${esc(p.name)}</span>
-          <span class="pin-temp" dir="ltr">${fmtTemp(state.pinTemps[`${p.lat},${p.lon}`])}</span>
-        </button>
-        <button class="pin-del" type="button" data-unpin="${i}" aria-label="حذف ${esc(p.name)}">×</button>
-      </div>
-    `).join("");
+    el.pinnedCitiesList.innerHTML = state.pins.map((p, i) => {
+      const pm = state.pinMeta[`${p.lat},${p.lon}`];
+      return `
+        <div class="pin-item ${samePlace(p, state.loc) ? "is-active" : ""}">
+          <button class="pin-select" type="button" data-pin="${i}">
+            ${pm ? svgIcon(pm.code, pm.day, 20) : ""}
+            <span>${esc(p.name)}</span>
+            <span class="pin-temp" dir="ltr">${fmtTemp(pm?.temp)}</span>
+          </button>
+          <button class="pin-del" type="button" data-unpin="${i}" aria-label="حذف ${esc(p.name)}">×</button>
+        </div>
+      `;
+    }).join("");
 
     el.pinnedCitiesList.querySelectorAll("[data-pin]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -409,16 +598,21 @@
     const d = state.data.daily;
     const m = getMeta(c.weather_code, c.is_day === 1);
     if (/لباس|بپوشم|چتر/.test(t)) {
-      const out = c.temperature_2m <= 6 ? "لباس گرم بپوش." : c.temperature_2m <= 17 ? "ژاکت سبک مناسب است." : c.temperature_2m <= 27 ? "لباس معمولی راحت مناسب است." : "لباس خنک بپوش.";
+      const out = c.temperature_2m <= 6 ? "لباس گرم و کاپشن بپوش." : c.temperature_2m <= 17 ? "ژاکت سبک مناسب است." : c.temperature_2m <= 27 ? "لباس معمولی راحت مناسب است." : "لباس خنک و آب همراه داشته باش.";
       return (d.precipitation_probability_max[0] ?? 0) >= 45 ? `${out} چتر هم بردار.` : out;
     }
-    if (/بار|بارون|بارش/.test(t)) return `احتمال بارش امروز: ${d.precipitation_probability_max[0] ?? 0}%.`;
-    if (/باد/.test(t)) return `باد: ${fmtWind(c.wind_speed_10m)}.`;
+    if (/بار|بارون|بارش/.test(t)) {
+      const nx = state.hours.find((h) => h.rainProb >= 40);
+      return nx ? `احتمال بارش امروز: ${d.precipitation_probability_max[0] ?? 0}%. اولین ساعت پراحتمال: ${nx.label} (${nx.rainProb}%).` : `احتمال بارش امروز: ${d.precipitation_probability_max[0] ?? 0}%.`;
+    }
+    if (/باد/.test(t)) return `باد ${fmtWind(c.wind_speed_10m)} از سمت ${windDirFa(c.wind_direction_10m)} (تندباد ${fmtWind(c.wind_gusts_10m)}).`;
+    if (/طلوع|غروب|خورشید/.test(t)) return `طلوع: ${d.sunrise[0]?.slice(11, 16) || "--"}\nغروب: ${d.sunset[0]?.slice(11, 16) || "--"}`;
+    if (/uv|آفتاب|اشعه/.test(t)) return `شاخص UV فعلی: ${(c.uv_index ?? 0).toFixed(1)} (${uvFa(c.uv_index ?? 0)}).`;
     if (/کیفیت|آلود/.test(t)) {
       const a = state.air?.current?.us_aqi;
       return a == null ? "اطلاعات کیفیت هوا موجود نیست." : `کیفیت هوا: ${aqiLabel(a)} (${Math.round(a)}).`;
     }
-    return `${state.loc.name}: ${m.text}، ${fmtTemp(c.temperature_2m, true)} (محسوس ${fmtTemp(c.apparent_temperature, true)})، رطوبت ${c.relative_humidity_2m}%.`;
+    return `${state.loc.name}: ${m.text}، ${fmtTemp(c.temperature_2m, true)} (محسوس ${fmtTemp(c.apparent_temperature, true)})، رطوبت ${c.relative_humidity_2m}% و باد ${fmtWind(c.wind_speed_10m)}.`;
   }
 
   el.searchInput.addEventListener("input", () => {

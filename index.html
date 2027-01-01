@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl" data-theme="dark" data-sky="clear-day">
 
 <head>
   <meta charset="UTF-8" />
@@ -13,7 +13,21 @@
 <body>
   <div class="shell">
     <header class="topbar">
-      <h1 class="brand-name">هواشناسی برهان</h1>
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="32" height="32" fill="none">
+            <circle cx="24" cy="14" r="7" fill="#fbbf24" />
+            <g class="w-rays" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" style="transform-origin:24px 14px">
+              <line x1="24" y1="3" x2="24" y2="5.5" />
+              <line x1="35" y1="14" x2="32.5" y2="14" />
+              <line x1="31.8" y1="6.2" x2="30" y2="8" />
+              <line x1="16.2" y1="6.2" x2="18" y2="8" />
+            </g>
+            <path d="M10 31h17a6.2 6.2 0 0 0 .8-12.3 8.8 8.8 0 0 0-16.8 2.3A5.1 5.1 0 0 0 10 31Z" fill="#e2e8f0" />
+          </svg>
+        </div>
+        <h1 class="brand-name">هواشناسی برهان</h1>
+      </div>
 
       <div class="search-wrap" role="search">
         <label for="searchInput" class="sr-only">جستجوی شهر</label>
@@ -22,7 +36,7 @@
             id="searchInput"
             type="search"
             autocomplete="off"
-            placeholder="نام شهر..."
+            placeholder="نام شهر را بنویسید... (مثلاً: داراب، شیراز، Tokyo)"
             aria-autocomplete="list"
             aria-controls="searchResults"
             aria-expanded="false"
@@ -53,7 +67,7 @@
           <span id="unitLabel" dir="ltr">°C</span>
         </button>
 
-        <button id="themeToggle" class="ctrl-btn" type="button" aria-label="حالت روشن" aria-pressed="false" title="تم">
+        <button id="themeToggle" class="ctrl-btn" type="button" aria-label="حالت روشن" aria-pressed="false" title="تم روشن و تاریک">
           <svg id="themeMoonIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
           </svg>
@@ -72,7 +86,7 @@
       </div>
     </header>
 
-    <nav class="pins-row" aria-label="شهرها">
+    <nav class="pins-row" aria-label="شهرهای ذخیره شده">
       <div id="pinnedCitiesList" class="pins-scroll"></div>
       <button id="pinCurrentBtn" class="pin-toggle" type="button" aria-pressed="false">
         <span id="pinCurrentLabel">سنجاق</span>
@@ -85,68 +99,162 @@
     </div>
 
     <main class="content">
-      <!-- وضعیت فعلی -->
-      <section id="heroSection" class="hero" aria-label="وضعیت فعلی">
-        <div class="hero-info">
-          <h2 id="cityName" class="city-name">داراب</h2>
-          <p class="city-meta">
-            <span id="cityCountry">ایران</span>
-            <span aria-hidden="true">·</span>
-            <span id="localClock" dir="ltr">--:--</span>
-          </p>
-          <p id="weatherDesc" class="condition">در حال دریافت...</p>
-          <p class="range-text">
-            <span>حداقل <strong id="todayMin" dir="ltr">--°</strong></span>
-            <span>حداکثر <strong id="todayMax" dir="ltr">--°</strong></span>
-            <span>محسوس <strong id="feelsLike" dir="ltr">--°</strong></span>
-          </p>
-        </div>
+      <!-- کارت اصلی با افکت سبک CSS متناسب با هوای واقعی -->
+      <section id="heroSection" class="hero-card" aria-label="وضعیت فعلی">
+        <div id="heroFx" class="hero-fx" aria-hidden="true"></div>
 
-        <div class="hero-visual">
-          <div id="mainIconWrap" class="hero-icon" aria-hidden="true"></div>
-          <div class="hero-temp-wrap" dir="ltr">
-            <span id="mainTemp" class="hero-temp">--°</span>
-            <span id="mainTempUnit" class="hero-unit">C</span>
+        <div class="hero-inner">
+          <div class="hero-info">
+            <div class="hero-loc">
+              <h2 id="cityName" class="city-name">داراب</h2>
+              <p class="city-meta">
+                <span id="cityCountry">ایران</span>
+                <span aria-hidden="true">·</span>
+                <span id="localDate"></span>
+                <span aria-hidden="true">·</span>
+                <span id="localClock" dir="ltr">--:--</span>
+              </p>
+            </div>
+
+            <div class="hero-status">
+              <p id="weatherDesc" class="condition">در حال دریافت...</p>
+              <p class="range-row">
+                <span>حداقل <strong id="todayMin" dir="ltr">--°</strong></span>
+                <span class="mini-range-track" aria-hidden="true"><span id="heroRangeDot" class="mini-range-dot"></span></span>
+                <span>حداکثر <strong id="todayMax" dir="ltr">--°</strong></span>
+                <span class="feels">محسوس <strong id="feelsLike" dir="ltr">--°</strong></span>
+              </p>
+            </div>
+
+            <p id="heroNote" class="hero-note" hidden></p>
+          </div>
+
+          <div class="hero-visual">
+            <div id="mainIconWrap" class="hero-icon" aria-hidden="true"></div>
+            <div class="hero-temp-wrap" dir="ltr">
+              <span id="mainTemp" class="hero-temp">--°</span>
+              <span id="mainTempUnit" class="hero-unit">C</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ۴ شاخص اصلی -->
-      <section class="stats-grid" aria-label="شاخص‌های اصلی">
-        <div class="stat">
-          <span class="stat-label">باد</span>
-          <strong id="windSpeed" class="stat-value" dir="ltr">--</strong>
+      <!-- پیش‌بینی ۲۴ ساعته -->
+      <section class="panel" aria-labelledby="hourlyTitle">
+        <div class="panel-head">
+          <h3 id="hourlyTitle" class="panel-title">پیش‌بینی ۲۴ ساعته</h3>
+          <span id="hourlySummary" class="panel-sub"></span>
+        </div>
+        <div id="hourlyStrip" class="hourly-strip"></div>
+      </section>
+
+      <!-- ۶ شاخص اصلی + نوار ثانویه -->
+      <section class="metrics-wrap" aria-label="شاخص‌های جوی">
+        <div class="metrics-grid">
+          <article class="metric">
+            <div class="metric-top">
+              <span class="metric-label">باد</span>
+              <span class="metric-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/><path d="M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+              </span>
+            </div>
+            <strong id="windSpeed" class="metric-val" dir="ltr">--</strong>
+            <span id="windMeta" class="metric-sub">--</span>
+          </article>
+
+          <article class="metric">
+            <div class="metric-top">
+              <span class="metric-label">رطوبت</span>
+              <span class="metric-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.7l5.6 5.6a8 8 0 1 1-11.2 0L12 2.7Z"/></svg>
+              </span>
+            </div>
+            <strong id="humidity" class="metric-val" dir="ltr">--%</strong>
+            <div class="metric-bar" aria-hidden="true"><span id="humidityBar"></span></div>
+            <span id="dewPoint" class="metric-sub">نقطه شبنم --</span>
+          </article>
+
+          <article class="metric">
+            <div class="metric-top">
+              <span class="metric-label">احتمال بارش</span>
+              <span class="metric-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 17H7a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a3.7 3.7 0 0 1-.5 7.5Z"/><line x1="9" y1="20" x2="8" y2="22"/><line x1="15" y1="20" x2="14" y2="22"/></svg>
+              </span>
+            </div>
+            <strong id="rainChance" class="metric-val" dir="ltr">--%</strong>
+            <div class="metric-bar" aria-hidden="true"><span id="rainBar"></span></div>
+            <span id="precipAmount" class="metric-sub" dir="ltr">0.0 mm</span>
+          </article>
+
+          <article class="metric">
+            <div class="metric-top">
+              <span class="metric-label">کیفیت هوا</span>
+              <span class="metric-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.8-5.4 5.1-6C9.5 14.5 12 13 13 12"/></svg>
+              </span>
+            </div>
+            <strong id="aqiValue" class="metric-val" dir="ltr">--</strong>
+            <div class="metric-bar" aria-hidden="true"><span id="aqiBar"></span></div>
+            <span id="airQuality" class="metric-sub">--</span>
+          </article>
+
+          <article class="metric">
+            <div class="metric-top">
+              <span class="metric-label">اشعه UV</span>
+              <span class="metric-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/></svg>
+              </span>
+            </div>
+            <strong id="uvIndex" class="metric-val" dir="ltr">--</strong>
+            <div class="metric-bar" aria-hidden="true"><span id="uvBar"></span></div>
+            <span id="uvNote" class="metric-sub">--</span>
+          </article>
+
+          <article class="metric metric--sun">
+            <div class="metric-top">
+              <span class="metric-label">طلوع و غروب</span>
+              <span id="daylightLen" class="metric-tag">--</span>
+            </div>
+            <svg viewBox="0 0 220 92" class="sun-arc" role="img" aria-label="موقعیت خورشید بین طلوع و غروب">
+              <path d="M 18 78 A 92 92 0 0 1 202 78" fill="none" stroke="var(--track)" stroke-width="4" stroke-linecap="round" />
+              <path id="sunArcFill" d="M 18 78 A 92 92 0 0 1 202 78" fill="none" stroke="var(--bar-blue)" stroke-width="4" stroke-linecap="round" />
+              <circle id="sunArcDot" cx="110" cy="10" r="7" fill="#fbbf24" stroke="var(--surface)" stroke-width="2.5" />
+            </svg>
+            <div class="sun-times">
+              <span>طلوع <strong id="sunriseTime" dir="ltr">--:--</strong></span>
+              <span>غروب <strong id="sunsetTime" dir="ltr">--:--</strong></span>
+            </div>
+          </article>
         </div>
 
-        <div class="stat">
-          <span class="stat-label">رطوبت</span>
-          <strong id="humidity" class="stat-value" dir="ltr">--%</strong>
-        </div>
-
-        <div class="stat">
-          <span class="stat-label">احتمال بارش</span>
-          <strong id="rainChance" class="stat-value" dir="ltr">--%</strong>
-        </div>
-
-        <div class="stat">
-          <span class="stat-label">کیفیت هوا</span>
-          <strong id="airQuality" class="stat-value">--</strong>
+        <div class="extra-strip">
+          <div><span>دید افقی</span><strong id="visibility" dir="ltr">-- km</strong></div>
+          <div><span>فشار هوا</span><strong id="pressure" dir="ltr">-- hPa</strong></div>
+          <div><span>پوشش ابر</span><strong id="cloudCover" dir="ltr">--%</strong></div>
         </div>
       </section>
 
-      <!-- ۷ روز آینده -->
-      <section class="section" aria-labelledby="forecastTitle">
-        <h3 id="forecastTitle" class="section-title">۷ روز آینده</h3>
+      <!-- پیش‌بینی ۷ روز آینده (بازشو + نوار آبی یکدست) -->
+      <section class="panel" aria-labelledby="forecastTitle">
+        <div class="panel-head">
+          <h3 id="forecastTitle" class="panel-title">پیش‌بینی ۷ روز آینده</h3>
+          <span class="panel-sub">برای جزئیات روی هر روز بزنید</span>
+        </div>
         <div id="forecastContainer" class="forecast-list"></div>
       </section>
     </main>
+
+    <footer class="footer">
+      <span>هواشناسی برهان · داده زنده از Open-Meteo</span>
+    </footer>
   </div>
 
+  <!-- دستیار چت -->
   <button
     id="weatherChatToggle"
     class="chat-fab"
     type="button"
-    aria-label="سؤال درباره هوا"
+    aria-label="دستیار هوا"
     aria-controls="weatherChatPanel"
     aria-expanded="false"
   >
@@ -161,12 +269,13 @@
       <button id="weatherChatClose" class="chat-close" type="button" aria-label="بستن">×</button>
     </header>
     <div id="weatherChatMessages" class="chat-body" role="log" aria-live="polite">
-      <div class="chat-msg chat-msg--bot">درباره دما، بارش، باد یا کیفیت هوای این شهر بپرس.</div>
+      <div class="chat-msg chat-msg--bot">درباره دما، ساعت بارش، باد، UV، طلوع و غروب یا کیفیت هوا بپرس.</div>
     </div>
     <div class="chat-chips">
       <button class="chip" type="button" data-chat-prompt="وضعیت الان چطوره؟">الان</button>
       <button class="chip" type="button" data-chat-prompt="کی بارون میاد؟">بارش</button>
       <button class="chip" type="button" data-chat-prompt="چی بپوشم؟">لباس</button>
+      <button class="chip" type="button" data-chat-prompt="طلوع و غروب کیه؟">خورشید</button>
     </div>
     <form id="weatherChatForm" class="chat-form">
       <label for="weatherChatInput" class="sr-only">پیام</label>
